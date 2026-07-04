@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketBook Text Editor</title>
+  <style>
+    :root {
+      --paper: #f7f7f2;
+      --ink: #111;
+      --muted: #555;
+      --line: #222;
+      --soft: #e8e5dc;
+      --white: #fff;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body {
+      padding: 14px;
+    }
+
+    .app {
+      width: min(100%, 900px);
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 3px double var(--line);
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.9rem, 8vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.25;
+    }
+
+    .bar {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin-bottom: 10px;
+    }
+
+    .wide {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    input,
+    textarea,
+    button,
+    select {
+      border: 2px solid var(--line);
+      border-radius: 0;
+      background: var(--white);
+      color: var(--ink);
+      font: inherit;
+    }
+
+    input,
+    select,
+    button {
+      min-height: 50px;
+      padding: 9px 11px;
+      font-size: 1.05rem;
+    }
+
+    input {
+      width: 100%;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:active,
+    button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    input:focus,
+    textarea:focus,
+    button:focus,
+    select:focus {
+      outline: 4px solid #000;
+      outline-offset: 2px;
+    }
+
+    .editor-wrap {
+      border-top: 2px solid var(--line);
+      border-bottom: 2px solid var(--line);
+      padding: 10px 0;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 58vh;
+      resize: vertical;
+      padding: 14px;
+      line-height: 1.45;
+      font-size: 1.25rem;
+      background: var(--white);
+    }
+
+    .small textarea {
+      font-size: 1.05rem;
+    }
+
+    .large textarea {
+      font-size: 1.48rem;
+    }
+
+    .plain textarea {
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .footer {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 10px;
+    }
+
+    .quiet {
+      background: var(--soft);
+    }
+
+    .file-input {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .note {
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.35;
+    }
+
+    @media (min-width: 700px) {
+      .bar {
+        grid-template-columns: 1.4fr repeat(4, minmax(0, 1fr));
+      }
+
+      .wide {
+        grid-column: auto;
+      }
+
+      .footer {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header>
+      <h1>Text Editor</h1>
+      <div class="status">
+        <span id="saveStatus">Autosaved</span>
+        <span id="wordCount">0 words</span>
+        <span id="charCount">0 characters</span>
+      </div>
+    </header>
+
+    <section class="bar">
+      <div class="wide">
+        <label for="title">Document name</label>
+        <input id="title" type="text" maxlength="80" value="Untitled">
+      </div>
+      <button type="button" id="newDoc">New</button>
+      <button type="button" id="saveDoc">Save</button>
+      <button type="button" id="loadDoc">Load</button>
+      <button type="button" id="exportDoc">Export</button>
+    </section>
+
+    <section class="bar">
+      <select id="slot" aria-label="Save slot">
+        <option value="1">Slot 1</option>
+        <option value="2">Slot 2</option>
+        <option value="3">Slot 3</option>
+        <option value="4">Slot 4</option>
+        <option value="5">Slot 5</option>
+      </select>
+      <button type="button" id="importDoc">Import</button>
+      <button type="button" id="fontSmall">Small</button>
+      <button type="button" id="fontNormal" aria-pressed="true">Normal</button>
+      <button type="button" id="fontLarge">Large</button>
+    </section>
+
+    <input class="file-input" id="filePicker" type="file" accept=".txt,text/plain">
+
+    <section class="editor-wrap">
+      <label for="editor">Writing area</label>
+      <textarea id="editor" spellcheck="false" placeholder="Start writing..."></textarea>
+    </section>
+
+    <section class="footer">
+      <button class="quiet" type="button" id="serif" aria-pressed="true">Serif</button>
+      <button class="quiet" type="button" id="plain">Plain</button>
+      <button class="quiet" type="button" id="selectAll">Select All</button>
+      <button class="quiet" type="button" id="printDoc">Print</button>
+      <button class="quiet" type="button" id="clearDoc">Clear</button>
+    </section>
+
+    <p class="note">
+      Autosave stays inside this browser. Use Export to create a text file when the device browser supports downloads.
+    </p>
+  </main>
+
+  <script>
+    const title = document.getElementById("title");
+    const editor = document.getElementById("editor");
+    const slot = document.getElementById("slot");
+    const app = document.getElementById("app");
+    const saveStatus = document.getElementById("saveStatus");
+    const wordCount = document.getElementById("wordCount");
+    const charCount = document.getElementById("charCount");
+    const filePicker = document.getElementById("filePicker");
+    const autoKey = "pocketbook-editor-autosave";
+    const slotPrefix = "pocketbook-editor-slot-";
+    let saveTimer = null;
+
+    function nowText() {
+      const date = new Date();
+      return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function safeName(name) {
+      return (name || "document")
+        .trim()
+        .replace(/[^a-z0-9_-]+/gi, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || "document";
+    }
+
+    function getDocument() {
+      return {
+        title: title.value.trim() || "Untitled",
+        text: editor.value,
+        savedAt: new Date().toISOString()
+      };
+    }
+
+    function setDocument(doc) {
+      title.value = doc.title || "Untitled";
+      editor.value = doc.text || "";
+      updateCounts();
+      setStatus("Loaded");
+    }
+
+    function saveToKey(key) {
+      localStorage.setItem(key, JSON.stringify(getDocument()));
+      setStatus("Saved " + nowText());
+    }
+
+    function loadFromKey(key) {
+      const raw = localStorage.getItem(key);
+      if (!raw) {
+        setStatus("Nothing saved in this slot");
+        return;
+      }
+      try {
+        setDocument(JSON.parse(raw));
+      } catch (error) {
+        setStatus("Could not load slot");
+      }
+    }
+
+    function setStatus(text) {
+      saveStatus.textContent = text;
+    }
+
+    function updateCounts() {
+      const text = editor.value.trim();
+      const words = text ? text.split(/\s+/).length : 0;
+      const chars = editor.value.length;
+      wordCount.textContent = words === 1 ? "1 word" : words + " words";
+      charCount.textContent = chars === 1 ? "1 character" : chars + " characters";
+    }
+
+    function autosaveSoon() {
+      updateCounts();
+      setStatus("Unsaved changes");
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => saveToKey(autoKey), 700);
+    }
+
+    function exportText() {
+      const doc = getDocument();
+      const blob = new Blob([doc.text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = safeName(doc.title) + ".txt";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("Exported");
+    }
+
+    function setSize(size) {
+      app.classList.remove("small", "large");
+      if (size !== "normal") app.classList.add(size);
+      document.getElementById("fontSmall").setAttribute("aria-pressed", String(size === "small"));
+      document.getElementById("fontNormal").setAttribute("aria-pressed", String(size === "normal"));
+      document.getElementById("fontLarge").setAttribute("aria-pressed", String(size === "large"));
+      localStorage.setItem("pocketbook-editor-size", size);
+    }
+
+    function setFace(face) {
+      app.classList.toggle("plain", face === "plain");
+      document.getElementById("serif").setAttribute("aria-pressed", String(face === "serif"));
+      document.getElementById("plain").setAttribute("aria-pressed", String(face === "plain"));
+      localStorage.setItem("pocketbook-editor-face", face);
+    }
+
+    document.getElementById("newDoc").addEventListener("click", () => {
+      title.value = "Untitled";
+      editor.value = "";
+      updateCounts();
+      saveToKey(autoKey);
+      editor.focus();
+    });
+
+    document.getElementById("saveDoc").addEventListener("click", () => {
+      saveToKey(slotPrefix + slot.value);
+    });
+
+    document.getElementById("loadDoc").addEventListener("click", () => {
+      loadFromKey(slotPrefix + slot.value);
+    });
+
+    document.getElementById("exportDoc").addEventListener("click", exportText);
+    document.getElementById("importDoc").addEventListener("click", () => filePicker.click());
+    document.getElementById("printDoc").addEventListener("click", () => window.print());
+
+    document.getElementById("clearDoc").addEventListener("click", () => {
+      editor.value = "";
+      autosaveSoon();
+      editor.focus();
+    });
+
+    document.getElementById("selectAll").addEventListener("click", () => {
+      editor.focus();
+      editor.select();
+    });
+
+    document.getElementById("fontSmall").addEventListener("click", () => setSize("small"));
+    document.getElementById("fontNormal").addEventListener("click", () => setSize("normal"));
+    document.getElementById("fontLarge").addEventListener("click", () => setSize("large"));
+    document.getElementById("serif").addEventListener("click", () => setFace("serif"));
+    document.getElementById("plain").addEventListener("click", () => setFace("plain"));
+
+    filePicker.addEventListener("change", () => {
+      const file = filePicker.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        title.value = file.name.replace(/\.[^.]+$/, "") || "Imported";
+        editor.value = String(reader.result || "");
+        autosaveSoon();
+      };
+      reader.readAsText(file);
+      filePicker.value = "";
+    });
+
+    title.addEventListener("input", autosaveSoon);
+    editor.addEventListener("input", autosaveSoon);
+
+    try {
+      const saved = localStorage.getItem(autoKey);
+      if (saved) setDocument(JSON.parse(saved));
+    } catch (error) {
+      setStatus("Ready");
+    }
+
+    setSize(localStorage.getItem("pocketbook-editor-size") || "normal");
+    setFace(localStorage.getItem("pocketbook-editor-face") || "serif");
+    updateCounts();
+  </script>
+</body>
+</html>

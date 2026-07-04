@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PocketBook To Do</title>
+  <style>
+    :root {
+      --paper: #f7f7f2;
+      --ink: #151515;
+      --muted: #555;
+      --line: #222;
+      --soft: #e6e3d8;
+      --done: #757575;
+      --focus: #000;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body {
+      padding: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      width: min(100%, 720px);
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 3px double var(--line);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 8vw, 3.4rem);
+      line-height: 1;
+      margin: 0 0 8px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .entry {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    label {
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    input[type="text"] {
+      width: 100%;
+      min-height: 56px;
+      padding: 10px 12px;
+      border: 2px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1.25rem;
+      border-radius: 0;
+    }
+
+    input[type="text"]:focus,
+    button:focus {
+      outline: 4px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .actions,
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    button {
+      min-height: 52px;
+      padding: 10px 12px;
+      border: 2px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1.08rem;
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    button:active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 2px solid var(--line);
+    }
+
+    .task {
+      display: grid;
+      grid-template-columns: 52px 1fr 48px;
+      align-items: stretch;
+      gap: 8px;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0;
+      min-height: 72px;
+    }
+
+    .check,
+    .delete {
+      width: 100%;
+      min-height: 48px;
+      padding: 0;
+      font-family: Arial, sans-serif;
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    .task-text {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      padding: 4px 2px;
+      font-size: 1.28rem;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .task.done .task-text {
+      color: var(--done);
+      text-decoration: line-through;
+      text-decoration-thickness: 2px;
+    }
+
+    .empty {
+      display: none;
+      padding: 36px 12px;
+      text-align: center;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 1.15rem;
+      line-height: 1.4;
+    }
+
+    .empty.is-visible {
+      display: block;
+    }
+
+    footer {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .quiet {
+      background: var(--soft);
+    }
+
+    @media (min-width: 640px) {
+      .entry {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+      }
+
+      .actions {
+        min-width: 230px;
+      }
+
+      .filters {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      footer {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #f7f7f2;
+        --ink: #151515;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>To Do</h1>
+      <div class="meta">
+        <span id="today"></span>
+        <span id="count">0 tasks</span>
+      </div>
+    </header>
+
+    <form class="entry" id="taskForm">
+      <div>
+        <label for="taskInput">New task</label>
+        <input id="taskInput" type="text" autocomplete="off" maxlength="120">
+      </div>
+      <div class="actions">
+        <button type="submit">Add</button>
+        <button class="quiet" type="button" id="clearInput">Clear</button>
+      </div>
+    </form>
+
+    <nav class="filters" aria-label="Task filters">
+      <button type="button" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" data-filter="active" aria-pressed="false">Open</button>
+      <button type="button" data-filter="done" aria-pressed="false">Done</button>
+    </nav>
+
+    <p class="empty" id="empty">No tasks here.</p>
+    <ul class="list" id="taskList" aria-label="Tasks"></ul>
+
+    <footer>
+      <button class="quiet" type="button" id="markAll">Finish All</button>
+      <button class="quiet" type="button" id="undoAll">Reopen All</button>
+      <button class="quiet" type="button" id="deleteDone">Delete Done</button>
+      <button class="quiet" type="button" id="printList">Print</button>
+    </footer>
+  </main>
+
+  <script>
+    const storageKey = "pocketbook-todo-items";
+    const form = document.getElementById("taskForm");
+    const input = document.getElementById("taskInput");
+    const list = document.getElementById("taskList");
+    const empty = document.getElementById("empty");
+    const count = document.getElementById("count");
+    const today = document.getElementById("today");
+    const filterButtons = Array.from(document.querySelectorAll("[data-filter]"));
+    let tasks = loadTasks();
+    let filter = "all";
+
+    today.textContent = new Date().toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric"
+    });
+
+    function loadTasks() {
+      try {
+        return JSON.parse(localStorage.getItem(storageKey)) || [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveTasks() {
+      localStorage.setItem(storageKey, JSON.stringify(tasks));
+    }
+
+    function visibleTasks() {
+      if (filter === "active") return tasks.filter(task => !task.done);
+      if (filter === "done") return tasks.filter(task => task.done);
+      return tasks;
+    }
+
+    function render() {
+      const activeCount = tasks.filter(task => !task.done).length;
+      const total = tasks.length;
+      count.textContent = total === 1
+        ? "1 task, " + activeCount + " open"
+        : total + " tasks, " + activeCount + " open";
+
+      list.innerHTML = "";
+      const shown = visibleTasks();
+      empty.classList.toggle("is-visible", shown.length === 0);
+
+      shown.forEach(task => {
+        const item = document.createElement("li");
+        item.className = "task" + (task.done ? " done" : "");
+
+        const check = document.createElement("button");
+        check.className = "check";
+        check.type = "button";
+        check.textContent = task.done ? "✓" : "□";
+        check.setAttribute("aria-label", task.done ? "Reopen task" : "Finish task");
+        check.addEventListener("click", () => toggleTask(task.id));
+
+        const text = document.createElement("div");
+        text.className = "task-text";
+        text.textContent = task.text;
+
+        const remove = document.createElement("button");
+        remove.className = "delete";
+        remove.type = "button";
+        remove.textContent = "X";
+        remove.setAttribute("aria-label", "Delete task");
+        remove.addEventListener("click", () => deleteTask(task.id));
+
+        item.append(check, text, remove);
+        list.appendChild(item);
+      });
+    }
+
+    function addTask(text) {
+      tasks.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2),
+        text,
+        done: false
+      });
+      saveTasks();
+      render();
+    }
+
+    function toggleTask(id) {
+      tasks = tasks.map(task => task.id === id ? { ...task, done: !task.done } : task);
+      saveTasks();
+      render();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(task => task.id !== id);
+      saveTasks();
+      render();
+    }
+
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      addTask(text);
+      input.value = "";
+      input.focus();
+    });
+
+    document.getElementById("clearInput").addEventListener("click", () => {
+      input.value = "";
+      input.focus();
+    });
+
+    filterButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        filter = button.dataset.filter;
+        filterButtons.forEach(item => {
+          item.setAttribute("aria-pressed", String(item === button));
+        });
+        render();
+      });
+    });
+
+    document.getElementById("markAll").addEventListener("click", () => {
+      tasks = tasks.map(task => ({ ...task, done: true }));
+      saveTasks();
+      render();
+    });
+
+    document.getElementById("undoAll").addEventListener("click", () => {
+      tasks = tasks.map(task => ({ ...task, done: false }));
+      saveTasks();
+      render();
+    });
+
+    document.getElementById("deleteDone").addEventListener("click", () => {
+      tasks = tasks.filter(task => !task.done);
+      saveTasks();
+      render();
+    });
+
+    document.getElementById("printList").addEventListener("click", () => {
+      window.print();
+    });
+
+    render();
+  </script>
+</body>
+</html>

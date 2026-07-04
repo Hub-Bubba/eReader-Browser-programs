@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Latin Dictionary</title>
+  <style>
+    :root {
+      --paper: #f7f7f2;
+      --ink: #111;
+      --muted: #555;
+      --line: #222;
+      --soft: #e8e5dc;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body {
+      padding: 18px;
+    }
+
+    .app {
+      width: min(100%, 760px);
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 3px double var(--line);
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 8vw, 3.3rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .search {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    input {
+      width: 100%;
+      min-height: 58px;
+      border: 2px solid var(--line);
+      border-radius: 0;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1.25rem;
+    }
+
+    button,
+    select {
+      min-height: 52px;
+      border: 2px solid var(--line);
+      border-radius: 0;
+      padding: 9px 12px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-size: 1.05rem;
+    }
+
+    button:focus,
+    input:focus,
+    select:focus {
+      outline: 4px solid #000;
+      outline-offset: 2px;
+    }
+
+    button:active,
+    button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .mode {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .result-count {
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .entry {
+      border-bottom: 1px solid var(--line);
+      padding: 14px 0;
+    }
+
+    .latin {
+      margin: 0 0 4px;
+      font-size: 1.55rem;
+      line-height: 1.15;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .part {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .english {
+      margin: 0;
+      font-size: 1.18rem;
+      line-height: 1.35;
+    }
+
+    .forms {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.3;
+    }
+
+    .empty {
+      display: none;
+      padding: 32px 0;
+      text-align: center;
+      color: var(--muted);
+      font-size: 1.15rem;
+    }
+
+    .empty.is-visible {
+      display: block;
+    }
+
+    footer {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.35;
+    }
+
+    @media (min-width: 640px) {
+      .search {
+        grid-template-columns: 1fr auto;
+        align-items: end;
+      }
+
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Latin Dictionary</h1>
+      <div class="meta">Offline pocket dictionary for common Latin words</div>
+    </header>
+
+    <section class="search">
+      <div>
+        <label for="query">Search Latin or English</label>
+        <input id="query" type="search" autocomplete="off" placeholder="amo, king, good">
+      </div>
+      <button type="button" id="clearSearch">Clear</button>
+    </section>
+
+    <section class="controls">
+      <div class="mode" aria-label="Search mode">
+        <button type="button" data-mode="both" aria-pressed="true">Both</button>
+        <button type="button" data-mode="latin" aria-pressed="false">Latin</button>
+      </div>
+      <select id="partFilter" aria-label="Part of speech">
+        <option value="all">All words</option>
+        <option value="noun">Nouns</option>
+        <option value="verb">Verbs</option>
+        <option value="adjective">Adjectives</option>
+        <option value="adverb">Adverbs</option>
+        <option value="preposition">Prepositions</option>
+        <option value="pronoun">Pronouns</option>
+        <option value="conjunction">Conjunctions</option>
+      </select>
+    </section>
+
+    <div class="result-count" id="resultCount">0 entries</div>
+    <p class="empty" id="empty">No matching entries.</p>
+    <ol class="list" id="list"></ol>
+
+    <footer>
+      This is a compact self-contained dictionary for reading practice, not a full scholarly lexicon.
+    </footer>
+  </main>
+
+  <script>
+    const entries = [
+      ["a, ab", "preposition", "from, away from, by", "takes ablative"],
+      ["ac, atque", "conjunction", "and, and also"],
+      ["ad", "preposition", "to, toward, near", "takes accusative"],
+      ["aedificium", "noun", "building", "aedificium, -i, neuter"],
+      ["ager", "noun", "field, land", "ager, agri, masculine"],
+      ["ago", "verb", "drive, do, act, spend", "ago, agere, egi, actus"],
+      ["alius", "adjective", "other, another", "alius, alia, aliud"],
+      ["altus", "adjective", "high, deep", "altus, -a, -um"],
+      ["ambulo", "verb", "walk", "ambulo, ambulare"],
+      ["amicus", "noun", "friend", "amicus, -i, masculine"],
+      ["amo", "verb", "love, like", "amo, amare, amavi, amatus"],
+      ["animus", "noun", "mind, spirit, courage", "animus, -i, masculine"],
+      ["annus", "noun", "year", "annus, -i, masculine"],
+      ["ante", "preposition", "before, in front of", "takes accusative"],
+      ["aqua", "noun", "water", "aqua, -ae, feminine"],
+      ["arma", "noun", "arms, weapons", "arma, armorum, neuter plural"],
+      ["at", "conjunction", "but, yet"],
+      ["audio", "verb", "hear, listen to", "audio, audire, audivi, auditus"],
+      ["aut", "conjunction", "or"],
+      ["bellum", "noun", "war", "bellum, -i, neuter"],
+      ["bene", "adverb", "well"],
+      ["bonus", "adjective", "good", "bonus, -a, -um"],
+      ["brevis", "adjective", "short, brief", "brevis, breve"],
+      ["cado", "verb", "fall", "cado, cadere, cecidi, casus"],
+      ["caelum", "noun", "sky, heaven", "caelum, -i, neuter"],
+      ["campus", "noun", "plain, field", "campus, -i, masculine"],
+      ["capio", "verb", "take, seize, capture", "capio, capere, cepi, captus"],
+      ["caput", "noun", "head, capital", "caput, capitis, neuter"],
+      ["carus", "adjective", "dear, beloved, costly", "carus, -a, -um"],
+      ["casa", "noun", "house, cottage", "casa, -ae, feminine"],
+      ["causa", "noun", "cause, reason, case", "causa, -ae, feminine"],
+      ["celer", "adjective", "swift, quick", "celer, celeris, celere"],
+      ["cibus", "noun", "food", "cibus, -i, masculine"],
+      ["civis", "noun", "citizen", "civis, civis, common"],
+      ["civitas", "noun", "state, citizenship, city", "civitas, civitatis, feminine"],
+      ["clamo", "verb", "shout, call out", "clamo, clamare"],
+      ["clarus", "adjective", "clear, bright, famous", "clarus, -a, -um"],
+      ["cogito", "verb", "think, consider", "cogito, cogitare"],
+      ["cognosco", "verb", "learn, know, recognize", "cognosco, cognoscere, cognovi, cognitus"],
+      ["conspicio", "verb", "catch sight of, notice", "conspicio, conspicere, conspexi, conspectus"],
+      ["consul", "noun", "consul", "consul, consulis, masculine"],
+      ["contra", "preposition", "against, opposite", "takes accusative"],
+      ["corpus", "noun", "body", "corpus, corporis, neuter"],
+      ["credo", "verb", "believe, trust", "credo, credere, credidi, creditus"],
+      ["cum", "preposition", "with", "takes ablative"],
+      ["cur", "adverb", "why"],
+      ["curro", "verb", "run", "curro, currere, cucurri, cursus"],
+      ["de", "preposition", "down from, about, concerning", "takes ablative"],
+      ["dea", "noun", "goddess", "dea, -ae, feminine"],
+      ["debeo", "verb", "owe, ought, must", "debeo, debere, debui, debitus"],
+      ["deus", "noun", "god", "deus, -i, masculine"],
+      ["dico", "verb", "say, speak, tell", "dico, dicere, dixi, dictus"],
+      ["dies", "noun", "day", "dies, diei, masculine or feminine"],
+      ["difficilis", "adjective", "difficult", "difficilis, difficile"],
+      ["discipulus", "noun", "student, pupil", "discipulus, -i, masculine"],
+      ["do", "verb", "give", "do, dare, dedi, datus"],
+      ["doceo", "verb", "teach", "doceo, docere, docui, doctus"],
+      ["domina", "noun", "mistress, lady", "domina, -ae, feminine"],
+      ["dominus", "noun", "master, lord", "dominus, -i, masculine"],
+      ["domus", "noun", "home, house", "domus, domus, feminine"],
+      ["duco", "verb", "lead, guide, think", "duco, ducere, duxi, ductus"],
+      ["dulcis", "adjective", "sweet, pleasant", "dulcis, dulce"],
+      ["dux", "noun", "leader, commander", "dux, ducis, common"],
+      ["e, ex", "preposition", "out of, from", "takes ablative"],
+      ["ego", "pronoun", "I, me", "ego, mei"],
+      ["enim", "conjunction", "for, indeed"],
+      ["eo", "verb", "go", "eo, ire, ii, itus"],
+      ["epistula", "noun", "letter", "epistula, -ae, feminine"],
+      ["equus", "noun", "horse", "equus, -i, masculine"],
+      ["erro", "verb", "wander, err, be mistaken", "erro, errare"],
+      ["et", "conjunction", "and, also, even"],
+      ["etiam", "adverb", "also, even, still"],
+      ["faber", "noun", "craftsman, worker", "faber, fabri, masculine"],
+      ["facilis", "adjective", "easy", "facilis, facile"],
+      ["facio", "verb", "make, do", "facio, facere, feci, factus"],
+      ["fama", "noun", "rumor, fame, reputation", "fama, -ae, feminine"],
+      ["femina", "noun", "woman", "femina, -ae, feminine"],
+      ["fero", "verb", "carry, bring, bear", "fero, ferre, tuli, latus"],
+      ["fidelis", "adjective", "faithful, loyal", "fidelis, fidele"],
+      ["filia", "noun", "daughter", "filia, -ae, feminine"],
+      ["filius", "noun", "son", "filius, -i, masculine"],
+      ["flumen", "noun", "river", "flumen, fluminis, neuter"],
+      ["fortis", "adjective", "brave, strong", "fortis, forte"],
+      ["fortuna", "noun", "fortune, luck", "fortuna, -ae, feminine"],
+      ["forum", "noun", "forum, marketplace", "forum, -i, neuter"],
+      ["frater", "noun", "brother", "frater, fratris, masculine"],
+      ["fugio", "verb", "flee, escape", "fugio, fugere, fugi, fugitus"],
+      ["gaudeo", "verb", "rejoice, be glad", "gaudeo, gaudere, gavisus sum"],
+      ["gens", "noun", "family, clan, nation", "gens, gentis, feminine"],
+      ["gladius", "noun", "sword", "gladius, -i, masculine"],
+      ["gratus", "adjective", "pleasing, grateful", "gratus, -a, -um"],
+      ["habeo", "verb", "have, hold", "habeo, habere, habui, habitus"],
+      ["hic", "pronoun", "this", "hic, haec, hoc"],
+      ["hodie", "adverb", "today"],
+      ["homo", "noun", "human, person, man", "homo, hominis, common"],
+      ["honor", "noun", "honor, office", "honor, honoris, masculine"],
+      ["hora", "noun", "hour, time", "hora, -ae, feminine"],
+      ["hortus", "noun", "garden", "hortus, -i, masculine"],
+      ["hostis", "noun", "enemy", "hostis, hostis, common"],
+      ["ibi", "adverb", "there"],
+      ["idem", "pronoun", "the same", "idem, eadem, idem"],
+      ["ille", "pronoun", "that, he, she, it", "ille, illa, illud"],
+      ["imperium", "noun", "command, power, empire", "imperium, -i, neuter"],
+      ["in", "preposition", "in, on; into, onto", "ablative for place, accusative for motion"],
+      ["insula", "noun", "island, apartment block", "insula, -ae, feminine"],
+      ["inter", "preposition", "among, between", "takes accusative"],
+      ["ipse", "pronoun", "self, himself, herself, itself", "ipse, ipsa, ipsum"],
+      ["ira", "noun", "anger", "ira, -ae, feminine"],
+      ["is", "pronoun", "he, she, it; that", "is, ea, id"],
+      ["ita", "adverb", "so, thus"],
+      ["itaque", "conjunction", "and so, therefore"],
+      ["iter", "noun", "journey, route", "iter, itineris, neuter"],
+      ["iubeo", "verb", "order, command", "iubeo, iubere, iussi, iussus"],
+      ["labor", "noun", "work, toil", "labor, laboris, masculine"],
+      ["laboro", "verb", "work, suffer, struggle", "laboro, laborare"],
+      ["laetus", "adjective", "happy, joyful", "laetus, -a, -um"],
+      ["laudo", "verb", "praise", "laudo, laudare"],
+      ["lego", "verb", "read, choose, gather", "lego, legere, legi, lectus"],
+      ["liber", "noun", "book", "liber, libri, masculine"],
+      ["liber", "adjective", "free", "liber, libera, liberum"],
+      ["lingua", "noun", "tongue, language", "lingua, -ae, feminine"],
+      ["locus", "noun", "place", "locus, -i, masculine"],
+      ["longus", "adjective", "long", "longus, -a, -um"],
+      ["loquor", "verb", "speak, talk", "loquor, loqui, locutus sum"],
+      ["lux", "noun", "light, daylight", "lux, lucis, feminine"],
+      ["magnus", "adjective", "great, large", "magnus, -a, -um"],
+      ["malus", "adjective", "bad, evil", "malus, -a, -um"],
+      ["maneo", "verb", "remain, stay", "maneo, manere, mansi, mansus"],
+      ["manus", "noun", "hand, band of people", "manus, manus, feminine"],
+      ["mare", "noun", "sea", "mare, maris, neuter"],
+      ["mater", "noun", "mother", "mater, matris, feminine"],
+      ["meus", "adjective", "my, mine", "meus, -a, -um"],
+      ["miles", "noun", "soldier", "miles, militis, masculine"],
+      ["mitto", "verb", "send, let go", "mitto, mittere, misi, missus"],
+      ["moneo", "verb", "warn, advise", "moneo, monere, monui, monitus"],
+      ["mons", "noun", "mountain", "mons, montis, masculine"],
+      ["mors", "noun", "death", "mors, mortis, feminine"],
+      ["multus", "adjective", "much, many", "multus, -a, -um"],
+      ["nam", "conjunction", "for, because"],
+      ["natura", "noun", "nature", "natura, -ae, feminine"],
+      ["nauta", "noun", "sailor", "nauta, -ae, masculine"],
+      ["navigo", "verb", "sail", "navigo, navigare"],
+      ["ne", "adverb", "not, lest"],
+      ["nec, neque", "conjunction", "and not, nor"],
+      ["nihil", "noun", "nothing", "indeclinable"],
+      ["nomen", "noun", "name", "nomen, nominis, neuter"],
+      ["non", "adverb", "not"],
+      ["nos", "pronoun", "we, us", "nos, nostrum/nostri"],
+      ["noster", "adjective", "our, ours", "noster, nostra, nostrum"],
+      ["novus", "adjective", "new, strange", "novus, -a, -um"],
+      ["nox", "noun", "night", "nox, noctis, feminine"],
+      ["nullus", "adjective", "no, none", "nullus, -a, -um"],
+      ["numquam", "adverb", "never"],
+      ["nunc", "adverb", "now"],
+      ["oculus", "noun", "eye", "oculus, -i, masculine"],
+      ["olim", "adverb", "once, formerly, someday"],
+      ["omnis", "adjective", "all, every", "omnis, omne"],
+      ["oppidum", "noun", "town", "oppidum, -i, neuter"],
+      ["oro", "verb", "beg, pray, speak", "oro, orare"],
+      ["pater", "noun", "father", "pater, patris, masculine"],
+      ["patria", "noun", "fatherland, country", "patria, -ae, feminine"],
+      ["pauci", "adjective", "few", "pauci, -ae, -a"],
+      ["pax", "noun", "peace", "pax, pacis, feminine"],
+      ["pecunia", "noun", "money", "pecunia, -ae, feminine"],
+      ["per", "preposition", "through, by means of", "takes accusative"],
+      ["periculum", "noun", "danger, trial", "periculum, -i, neuter"],
+      ["porta", "noun", "gate, door", "porta, -ae, feminine"],
+      ["porto", "verb", "carry", "porto, portare"],
+      ["possum", "verb", "be able, can", "possum, posse, potui"],
+      ["post", "preposition", "after, behind", "takes accusative"],
+      ["primus", "adjective", "first", "primus, -a, -um"],
+      ["pro", "preposition", "for, before, on behalf of", "takes ablative"],
+      ["puella", "noun", "girl", "puella, -ae, feminine"],
+      ["puer", "noun", "boy", "puer, pueri, masculine"],
+      ["pulcher", "adjective", "beautiful", "pulcher, pulchra, pulchrum"],
+      ["quaero", "verb", "seek, ask", "quaero, quaerere, quaesivi, quaesitus"],
+      ["quam", "adverb", "how, than"],
+      ["qui", "pronoun", "who, which, that", "qui, quae, quod"],
+      ["quia", "conjunction", "because"],
+      ["quid", "pronoun", "what, why", "quis/quid"],
+      ["quis", "pronoun", "who, anyone", "quis, quid"],
+      ["quoque", "adverb", "also, too"],
+      ["regina", "noun", "queen", "regina, -ae, feminine"],
+      ["regnum", "noun", "kingdom, rule", "regnum, -i, neuter"],
+      ["rego", "verb", "rule, guide", "rego, regere, rexi, rectus"],
+      ["rex", "noun", "king", "rex, regis, masculine"],
+      ["rideo", "verb", "laugh, smile", "rideo, ridere, risi, risus"],
+      ["rogo", "verb", "ask", "rogo, rogare"],
+      ["romanus", "adjective", "Roman", "Romanus, -a, -um"],
+      ["saepe", "adverb", "often"],
+      ["salve", "verb", "hello, be well", "imperative greeting"],
+      ["scribo", "verb", "write", "scribo, scribere, scripsi, scriptus"],
+      ["sed", "conjunction", "but"],
+      ["semper", "adverb", "always"],
+      ["senator", "noun", "senator", "senator, senatoris, masculine"],
+      ["sentio", "verb", "feel, perceive, think", "sentio, sentire, sensi, sensus"],
+      ["servo", "verb", "save, guard, keep", "servo, servare"],
+      ["servus", "noun", "slave, servant", "servus, -i, masculine"],
+      ["si", "conjunction", "if"],
+      ["sic", "adverb", "thus, so"],
+      ["silva", "noun", "forest, woods", "silva, -ae, feminine"],
+      ["sine", "preposition", "without", "takes ablative"],
+      ["sol", "noun", "sun", "sol, solis, masculine"],
+      ["solus", "adjective", "alone, only", "solus, -a, -um"],
+      ["specto", "verb", "look at, watch", "specto, spectare"],
+      ["spes", "noun", "hope", "spes, spei, feminine"],
+      ["sto", "verb", "stand", "sto, stare, steti, status"],
+      ["sub", "preposition", "under, beneath", "ablative or accusative"],
+      ["sum", "verb", "be, exist", "sum, esse, fui"],
+      ["super", "preposition", "above, over, about", "takes accusative or ablative"],
+      ["suus", "adjective", "his own, her own, its own, their own", "suus, -a, -um"],
+      ["taceo", "verb", "be silent", "taceo, tacere, tacui, tacitus"],
+      ["tamen", "adverb", "nevertheless, however"],
+      ["tempus", "noun", "time, season", "tempus, temporis, neuter"],
+      ["teneo", "verb", "hold, keep", "teneo, tenere, tenui, tentus"],
+      ["terra", "noun", "earth, land", "terra, -ae, feminine"],
+      ["timeo", "verb", "fear, be afraid", "timeo, timere, timui"],
+      ["totus", "adjective", "whole, entire", "totus, -a, -um"],
+      ["traho", "verb", "drag, draw", "traho, trahere, traxi, tractus"],
+      ["tu", "pronoun", "you", "tu, tui"],
+      ["tum", "adverb", "then, at that time"],
+      ["tuus", "adjective", "your, yours", "tuus, -a, -um"],
+      ["ubi", "adverb", "where, when"],
+      ["unus", "adjective", "one", "unus, -a, -um"],
+      ["urbs", "noun", "city", "urbs, urbis, feminine"],
+      ["ut", "conjunction", "as, when, so that, in order that"],
+      ["uxor", "noun", "wife", "uxor, uxoris, feminine"],
+      ["venio", "verb", "come", "venio, venire, veni, ventus"],
+      ["verbum", "noun", "word", "verbum, -i, neuter"],
+      ["veritas", "noun", "truth", "veritas, veritatis, feminine"],
+      ["verus", "adjective", "true, real", "verus, -a, -um"],
+      ["vester", "adjective", "your, yours", "vester, vestra, vestrum"],
+      ["via", "noun", "road, way, street", "via, -ae, feminine"],
+      ["video", "verb", "see", "video, videre, vidi, visus"],
+      ["villa", "noun", "country house, villa", "villa, -ae, feminine"],
+      ["vinco", "verb", "conquer, defeat", "vinco, vincere, vici, victus"],
+      ["vir", "noun", "man, hero", "vir, viri, masculine"],
+      ["virtus", "noun", "courage, virtue, excellence", "virtus, virtutis, feminine"],
+      ["vita", "noun", "life", "vita, -ae, feminine"],
+      ["vivo", "verb", "live", "vivo, vivere, vixi, victus"],
+      ["voco", "verb", "call, summon", "voco, vocare"],
+      ["volo", "verb", "want, wish", "volo, velle, volui"],
+      ["vos", "pronoun", "you all", "vos, vestrum/vestri"],
+      ["vox", "noun", "voice", "vox, vocis, feminine"]
+    ].map(item => ({
+      latin: item[0],
+      part: item[1],
+      english: item[2],
+      forms: item[3] || ""
+    }));
+
+    const query = document.getElementById("query");
+    const list = document.getElementById("list");
+    const empty = document.getElementById("empty");
+    const resultCount = document.getElementById("resultCount");
+    const partFilter = document.getElementById("partFilter");
+    const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+    let mode = "both";
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/[.,;:()]/g, " ");
+    }
+
+    function matches(entry, term) {
+      if (!term) return true;
+      const latinText = normalize(entry.latin + " " + entry.forms);
+      const englishText = normalize(entry.english);
+      if (mode === "latin") return latinText.indexOf(term) !== -1;
+      return latinText.indexOf(term) !== -1 || englishText.indexOf(term) !== -1;
+    }
+
+    function render() {
+      const term = normalize(query.value.trim());
+      const part = partFilter.value;
+      const filtered = entries.filter(entry => {
+        const partMatch = part === "all" || entry.part === part;
+        return partMatch && matches(entry, term);
+      });
+
+      resultCount.textContent = filtered.length === 1
+        ? "1 entry"
+        : filtered.length + " entries";
+      empty.classList.toggle("is-visible", filtered.length === 0);
+      list.innerHTML = "";
+
+      filtered.forEach(entry => {
+        const item = document.createElement("li");
+        item.className = "entry";
+
+        const latin = document.createElement("h2");
+        latin.className = "latin";
+        latin.textContent = entry.latin;
+
+        const part = document.createElement("p");
+        part.className = "part";
+        part.textContent = entry.part;
+
+        const english = document.createElement("p");
+        english.className = "english";
+        english.textContent = entry.english;
+
+        item.append(latin, part, english);
+
+        if (entry.forms) {
+          const forms = document.createElement("p");
+          forms.className = "forms";
+          forms.textContent = entry.forms;
+          item.appendChild(forms);
+        }
+
+        list.appendChild(item);
+      });
+    }
+
+    query.addEventListener("input", render);
+    partFilter.addEventListener("change", render);
+
+    document.getElementById("clearSearch").addEventListener("click", () => {
+      query.value = "";
+      query.focus();
+      render();
+    });
+
+    modeButtons.forEach(button => {
+      button.addEventListener("click", () => {
+        mode = button.dataset.mode;
+        modeButtons.forEach(item => {
+          item.setAttribute("aria-pressed", String(item === button));
+        });
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

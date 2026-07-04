@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catan html edition</title>
+  <style>
+    :root {
+      --paper: #f7f7f2;
+      --ink: #111;
+      --muted: #555;
+      --line: #222;
+      --soft: #e6e3d8;
+      --white: #fff;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    body { padding: 12px; }
+
+    .app {
+      width: min(100%, 980px);
+      margin: 0 auto;
+    }
+
+    header {
+      border-bottom: 3px double var(--line);
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.8rem, 7vw, 3rem);
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .status {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .layout {
+      display: grid;
+      gap: 10px;
+    }
+
+    .panel {
+      border: 2px solid var(--line);
+      background: var(--white);
+      padding: 10px;
+    }
+
+    .board-panel {
+      padding: 4px;
+      overflow: auto;
+      background: var(--paper);
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      min-width: 570px;
+      height: auto;
+      background: var(--paper);
+    }
+
+    .hex {
+      stroke: var(--line);
+      stroke-width: 2;
+      cursor: pointer;
+    }
+
+    .forest { fill: #d9e1d0; }
+    .pasture { fill: #eef0d5; }
+    .field { fill: #f1edc9; }
+    .hill { fill: #ddd2bd; }
+    .mountain { fill: #d7d7d7; }
+    .desert { fill: #eee8d8; }
+
+    .blocked {
+      stroke-width: 5;
+      stroke-dasharray: 8 5;
+    }
+
+    .number,
+    .biome {
+      font-family: Georgia, "Times New Roman", serif;
+      text-anchor: middle;
+      dominant-baseline: middle;
+      pointer-events: none;
+    }
+
+    .biome {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .resource-label {
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    .number {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .hot { font-size: 22px; text-decoration: underline; }
+
+    .edge {
+      stroke: transparent;
+      stroke-width: 16;
+      cursor: pointer;
+      stroke-linecap: round;
+    }
+
+    .edge.setup-choice {
+      stroke: #111;
+      stroke-width: 10;
+      stroke-dasharray: 7 5;
+    }
+
+    .road {
+      stroke-width: 7;
+      stroke-linecap: round;
+      pointer-events: none;
+    }
+
+    .vertex {
+      fill: var(--white);
+      stroke: var(--line);
+      stroke-width: 2;
+      cursor: pointer;
+    }
+
+    .setup-choice {
+      stroke-width: 4;
+      stroke-dasharray: 4 3;
+    }
+
+    .building {
+      pointer-events: none;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: middle;
+    }
+
+    .p0 { stroke: #000; fill: #fff; }
+    .p1 { stroke: #000; fill: #d0d0d0; }
+    .p2 { stroke: #000; fill: #a8a8a8; }
+    .p3 { stroke: #000; fill: #707070; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    button, select {
+      min-height: 48px;
+      border: 2px solid var(--line);
+      border-radius: 0;
+      background: var(--white);
+      color: var(--ink);
+      padding: 8px;
+      font: inherit;
+      font-size: 1rem;
+    }
+
+    button:active,
+    button[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    button:disabled {
+      color: #777;
+      border-color: #777;
+      background: var(--soft);
+    }
+
+    button:focus,
+    select:focus {
+      outline: 4px solid #000;
+      outline-offset: 2px;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+      line-height: 1.15;
+    }
+
+    .resources,
+    .players,
+    .costs,
+    .legend {
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .resources {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .resources li,
+    .players li,
+    .costs li,
+    .legend li {
+      border-bottom: 1px solid var(--line);
+      padding: 5px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .log {
+      height: 150px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      padding: 8px;
+      background: var(--paper);
+      font-size: 0.98rem;
+      line-height: 1.3;
+    }
+
+    .log p {
+      margin: 0 0 7px;
+    }
+
+    .turn-feed {
+      display: grid;
+      gap: 8px;
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .turn-card {
+      border: 1px solid var(--line);
+      background: var(--paper);
+      padding: 8px;
+    }
+
+    .turn-card h3 {
+      margin: 0 0 6px;
+      font-size: 1.05rem;
+      line-height: 1.2;
+    }
+
+    .turn-card p {
+      margin: 0 0 5px;
+      font-size: 0.96rem;
+      line-height: 1.25;
+    }
+
+    .trade {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .note {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      line-height: 1.3;
+    }
+
+    @media (min-width: 820px) {
+      .layout {
+        grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.95fr);
+        align-items: start;
+      }
+
+      .side {
+        display: grid;
+        gap: 10px;
+      }
+
+      .controls {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <h1>Settlers of Catan</h1>
+      <div class="status">
+        <span id="turnText">Turn 1</span>
+        <span id="phaseText">Ready</span>
+        <span id="diceText">Dice: -</span>
+      </div>
+    </header>
+
+    <section class="layout">
+      <div class="panel board-panel">
+        <svg id="board" viewBox="0 0 620 560" role="img" aria-label="Island game board"></svg>
+      </div>
+
+      <div class="side">
+        <section class="panel">
+          <h2>Turn Actions</h2>
+          <div class="controls">
+            <button type="button" id="rollBtn">Roll</button>
+            <button type="button" id="roadBtn">Build Road</button>
+            <button type="button" id="settleBtn">Build Settlement</button>
+            <button type="button" id="cityBtn">Upgrade City</button>
+            <button type="button" id="cardBtn">Buy Card</button>
+            <button type="button" id="endBtn">End Turn</button>
+          </div>
+          <div class="trade">
+            <label for="give">Give 4 cards</label>
+            <label for="take">Take 1 card</label>
+            <select id="give" aria-label="Give resource"></select>
+            <select id="take" aria-label="Take resource"></select>
+            <button type="button" id="tradeBtn">Trade Bank 4:1</button>
+            <button type="button" id="newBtn">New Game</button>
+          </div>
+          <p class="note" id="hint">Roll to begin. First to 10 points wins.</p>
+        </section>
+
+        <section class="panel">
+          <h2>Your Resource Cards</h2>
+          <ul class="resources" id="resources"></ul>
+        </section>
+
+        <section class="panel">
+          <h2>Scoreboard</h2>
+          <ul class="players" id="players"></ul>
+        </section>
+
+        <section class="panel">
+          <h2>Turn Details</h2>
+          <div class="turn-feed" id="turnFeed"></div>
+        </section>
+
+        <section class="panel">
+          <h2>Build Costs</h2>
+          <ul class="costs">
+            <li><span>Road</span><span>wood, brick</span></li>
+            <li><span>Settle</span><span>wood, brick, sheep, wheat</span></li>
+            <li><span>City</span><span>2 wheat, 3 ore</span></li>
+            <li><span>Card</span><span>sheep, wheat, ore</span></li>
+          </ul>
+        </section>
+
+        <section class="panel">
+          <h2>Biome Key</h2>
+          <ul class="legend">
+            <li><span>Forest</span><span>makes wood</span></li>
+            <li><span>Hills</span><span>make brick</span></li>
+            <li><span>Pasture</span><span>makes sheep</span></li>
+            <li><span>Fields</span><span>make wheat</span></li>
+            <li><span>Mountains</span><span>make ore</span></li>
+            <li><span>Desert</span><span>no resource</span></li>
+          </ul>
+        </section>
+
+        <section class="panel">
+          <h2>Action Log</h2>
+          <div class="log" id="log"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const resources = ["wood", "brick", "sheep", "wheat", "ore"];
+    const terrainResource = {
+      forest: "wood",
+      hill: "brick",
+      pasture: "sheep",
+      field: "wheat",
+      mountain: "ore",
+      desert: null
+    };
+    const terrainInfo = {
+      forest: { name: "Forest", resource: "Wood" },
+      hill: { name: "Hills", resource: "Brick" },
+      pasture: { name: "Pasture", resource: "Sheep" },
+      field: { name: "Fields", resource: "Wheat" },
+      mountain: { name: "Mountain", resource: "Ore" },
+      desert: { name: "Desert", resource: "None" }
+    };
+    const costs = {
+      road: { wood: 1, brick: 1 },
+      settle: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
+      city: { wheat: 2, ore: 3 },
+      card: { sheep: 1, wheat: 1, ore: 1 }
+    };
+    const names = ["You", "North", "East", "South"];
+    const marks = ["Y", "N", "E", "S"];
+    const board = document.getElementById("board");
+    const logBox = document.getElementById("log");
+    const turnFeed = document.getElementById("turnFeed");
+    const hint = document.getElementById("hint");
+    const rollBtn = document.getElementById("rollBtn");
+    const roadBtn = document.getElementById("roadBtn");
+    const settleBtn = document.getElementById("settleBtn");
+    const cityBtn = document.getElementById("cityBtn");
+    const cardBtn = document.getElementById("cardBtn");
+    const endBtn = document.getElementById("endBtn");
+    const newBtn = document.getElementById("newBtn");
+    const tradeBtn = document.getElementById("tradeBtn");
+    const giveSel = document.getElementById("give");
+    const takeSel = document.getElementById("take");
+    let state;
+
+    function makeState() {
+      const players = names.map(name => ({
+        name,
+        res: { wood: 0, brick: 0, sheep: 0, wheat: 0, ore: 0 },
+        roads: [],
+        settlements: [],
+        cities: [],
+        knights: 0,
+        hiddenVp: 0,
+        longest: false,
+        army: false
+      }));
+      return {
+        players,
+        current: 0,
+        turn: 1,
+        rolled: false,
+        dice: "-",
+        mode: "",
+        robber: null,
+        hexes: [],
+        vertices: {},
+        edges: {},
+        log: [],
+        turnSummaries: [],
+        activeTurnTitle: "",
+        activeTurnEvents: [],
+        winner: null,
+        robberPending: false,
+        setupStep: 0,
+        setupRoadFrom: null
+      };
+    }
+
+    function shuffle(list) {
+      const copy = list.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const temp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = temp;
+      }
+      return copy;
+    }
+
+    function pointKey(x, y) {
+      return Math.round(x) + "," + Math.round(y);
+    }
+
+    function edgeKey(a, b) {
+      return a < b ? a + "|" + b : b + "|" + a;
+    }
+
+    function hexPoints(cx, cy, size) {
+      const points = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = Math.PI / 180 * (60 * i - 30);
+        points.push({
+          x: cx + size * Math.cos(angle),
+          y: cy + size * Math.sin(angle)
+        });
+      }
+      return points;
+    }
+
+    function createBoard() {
+      const coords = [];
+      for (let q = -2; q <= 2; q++) {
+        for (let r = -2; r <= 2; r++) {
+          if (Math.abs(q + r) <= 2) coords.push({ q, r });
+        }
+      }
+      const terrains = shuffle([
+        "forest", "forest", "forest", "forest",
+        "pasture", "pasture", "pasture", "pasture",
+        "field", "field", "field", "field",
+        "hill", "hill", "hill",
+        "mountain", "mountain", "mountain",
+        "desert"
+      ]);
+      const nums = shuffle([5, 2, 6, 3, 8, 10, 9, 12, 11, 4, 8, 10, 9, 4, 5, 6, 3, 11]);
+      const size = 56;
+      let numberIndex = 0;
+      state.hexes = coords.map((coord, index) => {
+        const terrain = terrains[index];
+        const cx = 310 + size * Math.sqrt(3) * (coord.q + coord.r / 2);
+        const cy = 275 + size * 1.5 * coord.r;
+        const pts = hexPoints(cx, cy, size);
+        const verts = pts.map(p => pointKey(p.x, p.y));
+        verts.forEach((key, i) => {
+          if (!state.vertices[key]) state.vertices[key] = { key, x: Math.round(pts[i].x), y: Math.round(pts[i].y), owner: null, city: false, hexes: [] };
+          state.vertices[key].hexes.push(index);
+        });
+        for (let i = 0; i < 6; i++) {
+          const a = verts[i];
+          const b = verts[(i + 1) % 6];
+          const key = edgeKey(a, b);
+          if (!state.edges[key]) {
+            state.edges[key] = {
+              key,
+              a,
+              b,
+              owner: null,
+              x1: state.vertices[a].x,
+              y1: state.vertices[a].y,
+              x2: state.vertices[b].x,
+              y2: state.vertices[b].y
+            };
+          }
+        }
+        const number = terrain === "desert" ? 0 : nums[numberIndex++];
+        if (terrain === "desert") state.robber = index;
+        return { index, q: coord.q, r: coord.r, terrain, number, cx, cy, verts };
+      });
+    }
+
+    function setupBotPieces() {
+      for (let round = 0; round < 2; round++) {
+        for (let p = 1; p < 4; p++) {
+          const v = randomSettleVertex(p, true);
+          placeSettlement(p, v.key, false);
+          const e = adjacentEdges(v.key).find(edge => edge.owner === null);
+          if (e) placeRoad(p, e.key, false);
+          if (round === 1) {
+            v.hexes.forEach(h => {
+              const res = terrainResource[state.hexes[h].terrain];
+              if (res) state.players[p].res[res]++;
+            });
+          }
+        }
+      }
+      log("Rivals placed their starting settlements. Your setup round begins.");
+    }
+
+    function setupHint() {
+      if (state.setupRoadFrom) return "Setup road: tap one highlighted edge next to your new settlement to choose which way the road faces.";
+      if (state.setupStep === 0) return "Setup 1 of 2: tap an empty circle between labeled biomes for your first settlement.";
+      if (state.setupStep === 1) return "Setup 2 of 2: tap a second legal empty circle. You get starting resources from this spot.";
+      return "Setup complete. Roll to begin. First to 10 points wins.";
+    }
+
+    function grantStartingResources(key) {
+      state.vertices[key].hexes.forEach(h => {
+        const res = terrainResource[state.hexes[h].terrain];
+        if (res) state.players[0].res[res]++;
+      });
+    }
+
+    function placeSetupSettlement(key) {
+      if (!canSettle(0, key, true)) {
+        return message("Choose an empty circle that is not next to another settlement.");
+      }
+      placeSettlement(0, key, false);
+      if (state.setupStep === 1) grantStartingResources(key);
+      state.setupRoadFrom = key;
+      log("You placed starting settlement " + (state.setupStep + 1) + ". Choose its road direction.");
+      hint.textContent = setupHint();
+      draw();
+    }
+
+    function canSetupRoad(key) {
+      if (!state.setupRoadFrom) return false;
+      const edge = state.edges[key];
+      return edge && edge.owner === null && (edge.a === state.setupRoadFrom || edge.b === state.setupRoadFrom);
+    }
+
+    function placeSetupRoad(key) {
+      if (!canSetupRoad(key)) {
+        return message("Choose a highlighted edge touching your new settlement.");
+      }
+      placeRoad(0, key, false);
+      state.setupRoadFrom = null;
+      state.setupStep++;
+      if (state.setupStep < 2) {
+        log("You chose the road for settlement " + state.setupStep + ". Place one more settlement.");
+      } else {
+        log("Starting setup complete. Your second settlement produced resources.");
+        beginTurnRecord(0);
+        log("Your turn begins. Press Roll.");
+      }
+      hint.textContent = setupHint();
+      draw();
+    }
+
+    function adjacentVertices(key) {
+      const out = [];
+      Object.values(state.edges).forEach(edge => {
+        if (edge.a === key) out.push(state.vertices[edge.b]);
+        if (edge.b === key) out.push(state.vertices[edge.a]);
+      });
+      return out;
+    }
+
+    function adjacentEdges(key) {
+      return Object.values(state.edges).filter(edge => edge.a === key || edge.b === key);
+    }
+
+    function canSettle(player, key, free) {
+      const v = state.vertices[key];
+      if (!v || v.owner !== null) return false;
+      if (adjacentVertices(key).some(other => other.owner !== null)) return false;
+      if (free) return true;
+      return adjacentEdges(key).some(edge => edge.owner === player);
+    }
+
+    function canRoad(player, key) {
+      const edge = state.edges[key];
+      if (!edge || edge.owner !== null) return false;
+      return [edge.a, edge.b].some(vKey => {
+        const vertex = state.vertices[vKey];
+        if (vertex.owner === player) return true;
+        if (vertex.owner !== null && vertex.owner !== player) return false;
+        return adjacentEdges(vKey).some(edge2 => edge2.owner === player);
+      });
+    }
+
+    function randomSettleVertex(player, free) {
+      const choices = shuffle(Object.values(state.vertices)).filter(v => canSettle(player, v.key, free));
+      return choices[0];
+    }
+
+    function hasCost(player, cost) {
+      return Object.keys(cost).every(res => state.players[player].res[res] >= cost[res]);
+    }
+
+    function pay(player, cost) {
+      Object.keys(cost).forEach(res => state.players[player].res[res] -= cost[res]);
+    }
+
+    function placeSettlement(player, key, paid) {
+      if (paid) pay(player, costs.settle);
+      state.vertices[key].owner = player;
+      state.vertices[key].city = false;
+      state.players[player].settlements.push(key);
+    }
+
+    function placeCity(player, key, paid) {
+      if (paid) pay(player, costs.city);
+      const v = state.vertices[key];
+      v.city = true;
+      state.players[player].settlements = state.players[player].settlements.filter(item => item !== key);
+      state.players[player].cities.push(key);
+    }
+
+    function placeRoad(player, key, paid) {
+      if (paid) pay(player, costs.road);
+      state.edges[key].owner = player;
+      state.players[player].roads.push(key);
+      updateLongestRoad();
+    }
+
+    function rollDice() {
+      return 1 + Math.floor(Math.random() * 6) + 1 + Math.floor(Math.random() * 6);
+    }
+
+    function produce(number) {
+      if (number === 7) {
+        hint.textContent = state.current === 0 ? "Robber: tap a hex to block it." : "Robber moved.";
+        if (state.current === 0) state.robberPending = true;
+        if (state.current !== 0) {
+          state.robberPending = false;
+          moveRobber(randomHex());
+        }
+        discardForRobber();
+        return;
+      }
+      state.hexes.forEach(hex => {
+        if (hex.number !== number || hex.index === state.robber) return;
+        const res = terrainResource[hex.terrain];
+        if (!res) return;
+        hex.verts.forEach(key => {
+          const v = state.vertices[key];
+          if (v.owner !== null) state.players[v.owner].res[res] += v.city ? 2 : 1;
+        });
+      });
+      log("The island produced on " + number + ".");
+    }
+
+    function discardForRobber() {
+      state.players.forEach((player, index) => {
+        let total = resTotal(player);
+        if (total <= 7) return;
+        let lose = Math.floor(total / 2);
+        while (lose > 0) {
+          const available = resources.filter(res => player.res[res] > 0);
+          const res = available[Math.floor(Math.random() * available.length)];
+          player.res[res]--;
+          lose--;
+        }
+        log(player.name + " discarded half their hand.");
+      });
+    }
+
+    function randomHex() {
+      const choices = state.hexes.filter(hex => hex.index !== state.robber);
+      return choices[Math.floor(Math.random() * choices.length)].index;
+    }
+
+    function moveRobber(hexIndex) {
+      state.robber = hexIndex;
+      log("Robber moved to " + state.hexes[hexIndex].terrain + ".");
+      draw();
+    }
+
+    function resTotal(player) {
+      return resources.reduce((sum, res) => sum + player.res[res], 0);
+    }
+
+    function vp(index) {
+      const p = state.players[index];
+      return p.settlements.length + p.cities.length * 2 + p.hiddenVp + (p.longest ? 2 : 0) + (p.army ? 2 : 0);
+    }
+
+    function updateLongestRoad() {
+      let best = 4;
+      let owner = -1;
+      state.players.forEach((player, index) => {
+        if (player.roads.length > best) {
+          best = player.roads.length;
+          owner = index;
+        }
+      });
+      state.players.forEach((player, index) => player.longest = index === owner);
+    }
+
+    function updateArmy() {
+      let best = 2;
+      let owner = -1;
+      state.players.forEach((player, index) => {
+        if (player.knights > best) {
+          best = player.knights;
+          owner = index;
+        }
+      });
+      state.players.forEach((player, index) => player.army = index === owner);
+    }
+
+    function buyCard(player) {
+      pay(player, costs.card);
+      const draw = Math.random();
+      if (draw < 0.18) {
+        state.players[player].hiddenVp++;
+        log(state.players[player].name + " drew a victory point card.");
+      } else if (draw < 0.72) {
+        state.players[player].knights++;
+        updateArmy();
+        log(state.players[player].name + " played a knight. The robber stays put unless a 7 is rolled.");
+      } else {
+        const picks = shuffle(resources).slice(0, 2);
+        picks.forEach(res => state.players[player].res[res]++);
+        log(state.players[player].name + " drew plenty: " + picks.join(", ") + ".");
+      }
+    }
+
+    function playerRoll() {
+      if (state.winner !== null || state.current !== 0 || state.rolled) return;
+      if (state.setupStep < 2) return message(setupHint());
+      const dice = rollDice();
+      state.dice = dice;
+      state.rolled = true;
+      log("You rolled " + dice + ".");
+      produce(dice);
+      checkWin();
+      draw();
+    }
+
+    function setMode(mode) {
+      if (state.setupStep < 2) {
+        hint.textContent = setupHint();
+        return;
+      }
+      state.mode = state.mode === mode ? "" : mode;
+      const labels = { road: "an open edge connected to you", settlement: "an empty circle connected to your road", city: "one of your settlements" };
+      hint.textContent = state.mode ? "Tap " + labels[state.mode] + " to build." : "Choose an action.";
+      draw();
+    }
+
+    function tryBuildRoad(key) {
+      if (!state.rolled) return message("Roll before building.");
+      if (state.robberPending) return message("Place the robber before building.");
+      if (!hasCost(0, costs.road)) return message("Need wood and brick.");
+      if (!canRoad(0, key)) return message("Road must connect to your road or building.");
+      placeRoad(0, key, true);
+      log("You built a road.");
+      checkWin();
+      draw();
+    }
+
+    function tryBuildSettle(key) {
+      if (!state.rolled) return message("Roll before building.");
+      if (state.robberPending) return message("Place the robber before building.");
+      if (!hasCost(0, costs.settle)) return message("Need wood, brick, sheep, wheat.");
+      if (!canSettle(0, key, false)) return message("Settlement needs distance and road connection.");
+      placeSettlement(0, key, true);
+      log("You built a settlement.");
+      checkWin();
+      draw();
+    }
+
+    function tryBuildCity(key) {
+      if (!state.rolled) return message("Roll before building.");
+      if (state.robberPending) return message("Place the robber before building.");
+      if (!hasCost(0, costs.city)) return message("Need 2 wheat and 3 ore.");
+      const v = state.vertices[key];
+      if (!v || v.owner !== 0 || v.city) return message("Tap one of your settlements.");
+      placeCity(0, key, true);
+      log("You upgraded to a city.");
+      checkWin();
+      draw();
+    }
+
+    function message(text) {
+      hint.textContent = text;
+      log(text);
+    }
+
+    function aiTurn(index) {
+      beginTurnRecord(index);
+      state.current = index;
+      state.rolled = false;
+      const dice = rollDice();
+      state.dice = dice;
+      state.rolled = true;
+      log(names[index] + " rolled " + dice + ".");
+      produce(dice);
+      for (let i = 0; i < 5; i++) aiBuild(index);
+      checkWin();
+      finishTurnRecord();
+    }
+
+    function aiBuild(index) {
+      const p = state.players[index];
+      const cityTarget = p.settlements.find(key => hasCost(index, costs.city));
+      if (cityTarget && Math.random() < 0.45) {
+        placeCity(index, cityTarget, true);
+        log(p.name + " built a city.");
+        return;
+      }
+      if (hasCost(index, costs.settle)) {
+        const v = randomSettleVertex(index, false);
+        if (v) {
+          placeSettlement(index, v.key, true);
+          log(p.name + " built a settlement.");
+          return;
+        }
+      }
+      if (hasCost(index, costs.road)) {
+        const road = shuffle(Object.values(state.edges)).find(edge => canRoad(index, edge.key));
+        if (road) {
+          placeRoad(index, road.key, true);
+          log(p.name + " built a road.");
+          return;
+        }
+      }
+      if (hasCost(index, costs.card) && Math.random() < 0.35) buyCard(index);
+      if (resTotal(p) >= 8) aiTrade(index);
+    }
+
+    function aiTrade(index) {
+      const p = state.players[index];
+      const give = resources.find(res => p.res[res] >= 4);
+      const take = resources.find(res => p.res[res] === Math.min(...resources.map(r => p.res[r])));
+      if (give && take && give !== take) {
+        p.res[give] -= 4;
+        p.res[take]++;
+        log(p.name + " traded with the bank.");
+      }
+    }
+
+    function endTurn() {
+      if (state.winner !== null || state.current !== 0) return;
+      if (state.setupStep < 2) return message(setupHint());
+      if (!state.rolled) return message("Roll before ending your turn.");
+      if (state.robberPending) return message("Place the robber before ending your turn.");
+      finishTurnRecord();
+      for (let i = 1; i < 4; i++) {
+        if (state.winner === null) aiTurn(i);
+      }
+      state.current = 0;
+      state.turn++;
+      state.rolled = false;
+      state.dice = "-";
+      state.mode = "";
+      if (state.winner === null) {
+        beginTurnRecord(0);
+        log("Your turn begins.");
+      }
+      draw();
+    }
+
+    function checkWin() {
+      state.players.forEach((player, index) => {
+        if (state.winner === null && vp(index) >= 10) {
+          state.winner = index;
+          log(player.name + " wins with " + vp(index) + " points.");
+          hint.textContent = player.name + " wins. Start a new game to play again.";
+        }
+      });
+    }
+
+    function bankTrade() {
+      if (state.setupStep < 2) return message(setupHint());
+      if (!state.rolled) return message("Roll before trading.");
+      if (state.robberPending) return message("Place the robber before trading.");
+      const give = giveSel.value;
+      const take = takeSel.value;
+      const p = state.players[0];
+      if (give === take) return message("Choose two different resources.");
+      if (p.res[give] < 4) return message("Need four " + give + ".");
+      p.res[give] -= 4;
+      p.res[take]++;
+      log("You traded 4 " + give + " for 1 " + take + ".");
+      draw();
+    }
+
+    function handleHex(index) {
+      if (state.current !== 0 || state.winner !== null) return;
+      if (state.robberPending) {
+        moveRobber(index);
+        state.robberPending = false;
+        hint.textContent = "Robber placed. Continue your turn.";
+      }
+    }
+
+    function handleVertex(key) {
+      if (state.setupStep < 2) {
+        if (state.setupRoadFrom) {
+          hint.textContent = "Choose the highlighted road edge before placing another settlement.";
+          return;
+        }
+        placeSetupSettlement(key);
+        return;
+      }
+      if (state.mode === "settlement") tryBuildSettle(key);
+      if (state.mode === "city") tryBuildCity(key);
+    }
+
+    function handleEdge(key) {
+      if (state.setupStep < 2) {
+        if (state.setupRoadFrom) {
+          placeSetupRoad(key);
+          return;
+        }
+        hint.textContent = "During setup, tap a circle first, then choose the road edge.";
+        return;
+      }
+      if (state.mode === "road") tryBuildRoad(key);
+    }
+
+    function draw() {
+      board.innerHTML = "";
+      state.hexes.forEach(hex => {
+        const pts = hexPoints(hex.cx, hex.cy, 56).map(p => p.x + "," + p.y).join(" ");
+        const poly = el("polygon", { points: pts, class: "hex " + hex.terrain + (hex.index === state.robber ? " blocked" : "") });
+        poly.addEventListener("click", () => handleHex(hex.index));
+        board.appendChild(poly);
+        const info = terrainInfo[hex.terrain];
+        const label = el("text", { x: hex.cx, y: hex.cy - 20, class: "biome" });
+        label.textContent = info.name;
+        board.appendChild(label);
+        const resLabel = el("text", { x: hex.cx, y: hex.cy - 3, class: "biome resource-label" });
+        resLabel.textContent = info.resource;
+        board.appendChild(resLabel);
+        if (hex.number) {
+          const num = el("text", { x: hex.cx, y: hex.cy + 22, class: "number " + ((hex.number === 6 || hex.number === 8) ? "hot" : "") });
+          num.textContent = hex.number;
+          board.appendChild(num);
+        } else {
+          const desert = el("text", { x: hex.cx, y: hex.cy + 22, class: "number" });
+          desert.textContent = "-";
+          board.appendChild(desert);
+        }
+        if (hex.index === state.robber) {
+          const rob = el("text", { x: hex.cx, y: hex.cy + 42, class: "number" });
+          rob.textContent = "R";
+          board.appendChild(rob);
+        }
+      });
+      Object.values(state.edges).forEach(edge => {
+        const setupRoadClass = state.setupStep < 2 && canSetupRoad(edge.key) ? " setup-choice" : "";
+        const hit = el("line", { x1: edge.x1, y1: edge.y1, x2: edge.x2, y2: edge.y2, class: "edge" + setupRoadClass });
+        hit.addEventListener("click", () => handleEdge(edge.key));
+        board.appendChild(hit);
+        if (edge.owner !== null) {
+          board.appendChild(el("line", { x1: edge.x1, y1: edge.y1, x2: edge.x2, y2: edge.y2, class: "road p" + edge.owner }));
+        }
+      });
+      Object.values(state.vertices).forEach(v => {
+        const setupClass = state.setupStep < 2 && canSettle(0, v.key, true) ? " setup-choice" : "";
+        const circle = el("circle", { cx: v.x, cy: v.y, r: v.owner === null ? 8 : 13, class: "vertex " + (v.owner === null ? setupClass : "p" + v.owner) });
+        circle.addEventListener("click", () => handleVertex(v.key));
+        board.appendChild(circle);
+        if (v.owner !== null) {
+          const text = el("text", { x: v.x, y: v.y + 1, class: "building" });
+          text.textContent = v.city ? marks[v.owner] + "C" : marks[v.owner];
+          board.appendChild(text);
+        }
+      });
+      renderSide();
+    }
+
+    function el(name, attrs) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.keys(attrs).forEach(key => node.setAttribute(key, attrs[key]));
+      return node;
+    }
+
+    function renderSide() {
+      document.getElementById("turnText").textContent = "Turn " + state.turn + ": " + names[state.current];
+      document.getElementById("phaseText").textContent = state.winner === null ? (state.setupStep < 2 ? "Starting setup" : (state.rolled ? "Build and trade" : "Roll dice")) : "Game over";
+      document.getElementById("diceText").textContent = "Dice: " + state.dice;
+      const resList = document.getElementById("resources");
+      resList.innerHTML = "";
+      resources.forEach(res => {
+        const li = document.createElement("li");
+        li.innerHTML = "<span>" + res + "</span><strong>" + state.players[0].res[res] + "</strong>";
+        resList.appendChild(li);
+      });
+      const playerList = document.getElementById("players");
+      playerList.innerHTML = "";
+      state.players.forEach((p, index) => {
+        const li = document.createElement("li");
+        const extras = (p.longest ? " L" : "") + (p.army ? " A" : "");
+        li.innerHTML = "<span>" + p.name + extras + "</span><strong>" + vp(index) + " VP, " + resTotal(p) + " cards</strong>";
+        playerList.appendChild(li);
+      });
+      logBox.innerHTML = state.log.map(item => "<p>" + item + "</p>").join("");
+      logBox.scrollTop = 0;
+      const active = state.activeTurnTitle ? [{ title: state.activeTurnTitle + " - now", events: state.activeTurnEvents }] : [];
+      const summaries = active.concat(state.turnSummaries);
+      turnFeed.innerHTML = summaries.length
+        ? summaries.map(turn => "<div class=\"turn-card\"><h3>" + turn.title + "</h3>" + turn.events.map(item => "<p>" + item + "</p>").join("") + "</div>").join("")
+        : "<div class=\"turn-card\"><h3>Setup Round</h3><p>Place your starting settlements and roads.</p></div>";
+      const inSetup = state.setupStep < 2;
+      rollBtn.disabled = inSetup || state.current !== 0 || state.rolled || state.winner !== null;
+      endBtn.disabled = inSetup || state.current !== 0 || !state.rolled || state.winner !== null;
+      roadBtn.disabled = inSetup || state.winner !== null;
+      settleBtn.disabled = inSetup || state.winner !== null;
+      cityBtn.disabled = inSetup || state.winner !== null;
+      cardBtn.disabled = inSetup || state.winner !== null;
+      tradeBtn.disabled = inSetup || state.winner !== null;
+      roadBtn.setAttribute("aria-pressed", String(state.mode === "road"));
+      settleBtn.setAttribute("aria-pressed", String(state.mode === "settlement"));
+      cityBtn.setAttribute("aria-pressed", String(state.mode === "city"));
+    }
+
+    function log(text) {
+      state.log.unshift(text);
+      state.log = state.log.slice(0, 60);
+      if (state.activeTurnTitle) {
+        state.activeTurnEvents.push(text);
+      }
+    }
+
+    function beginTurnRecord(index) {
+      state.activeTurnTitle = names[index] + " - Turn " + state.turn;
+      state.activeTurnEvents = [];
+    }
+
+    function finishTurnRecord() {
+      if (!state.activeTurnTitle) return;
+      state.turnSummaries.push({
+        title: state.activeTurnTitle,
+        events: state.activeTurnEvents.length ? state.activeTurnEvents.slice() : ["No actions."]
+      });
+      state.turnSummaries = state.turnSummaries.slice(-8);
+      state.activeTurnTitle = "";
+      state.activeTurnEvents = [];
+    }
+
+    function fillTrades() {
+      [giveSel, takeSel].forEach(select => {
+        select.innerHTML = "";
+        resources.forEach(res => {
+          const option = document.createElement("option");
+          option.value = res;
+          option.textContent = res;
+          select.appendChild(option);
+        });
+      });
+      takeSel.value = "wheat";
+    }
+
+    function newGame() {
+      state = makeState();
+      createBoard();
+      setupBotPieces();
+      state.current = 0;
+      hint.textContent = setupHint();
+      draw();
+    }
+
+    rollBtn.addEventListener("click", playerRoll);
+    roadBtn.addEventListener("click", () => setMode("road"));
+    settleBtn.addEventListener("click", () => setMode("settlement"));
+    cityBtn.addEventListener("click", () => setMode("city"));
+    cardBtn.addEventListener("click", () => {
+      if (state.setupStep < 2) return message(setupHint());
+      if (!state.rolled) return message("Roll before buying a card.");
+      if (state.robberPending) return message("Place the robber before buying a card.");
+      if (!hasCost(0, costs.card)) return message("Need sheep, wheat, ore.");
+      buyCard(0);
+      checkWin();
+      draw();
+    });
+    endBtn.addEventListener("click", endTurn);
+    newBtn.addEventListener("click", newGame);
+    tradeBtn.addEventListener("click", bankTrade);
+
+    fillTrades();
+    newGame();
+  </script>
+</body>
+</html>
